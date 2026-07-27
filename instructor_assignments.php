@@ -6,6 +6,7 @@ if(session_status()==PHP_SESSION_NONE)
 }
 
 
+
 if(!isset($_SESSION['user_id']))
 {
     header("Location:index.php");
@@ -14,13 +15,20 @@ if(!isset($_SESSION['user_id']))
 
 
 
+
 $conn=new mysqli("localhost","root","","login");
 
 
 if($conn->connect_error)
 {
-    die("Database Connection Failed");
+    die("Database Connection Failed : ".$conn->connect_error);
 }
+
+
+
+$instructor_id=$_SESSION['user_id'];
+
+
 
 
 
@@ -34,12 +42,14 @@ if(!isset($_GET['module_id']))
 
 $module_id=(int)$_GET['module_id'];
 
-$instructor_id=$_SESSION['user_id'];
 
 
 
 
-// Check Instructor Access
+
+
+// CHECK INSTRUCTOR ACCESS
+
 
 $check=$conn->prepare("
 
@@ -58,16 +68,19 @@ AND ci.instructor_id=?
 ");
 
 
+
 $check->bind_param("ii",$module_id,$instructor_id);
+
 
 $check->execute();
 
 
-$result=$check->get_result();
+
+$access=$check->get_result();
 
 
 
-if($result->num_rows==0)
+if($access->num_rows==0)
 {
     die("Access Denied");
 }
@@ -77,11 +90,13 @@ if($result->num_rows==0)
 
 
 
-// Get Module Details
+
+// MODULE DETAILS
+
 
 $moduleQuery=$conn->prepare("
 
-SELECT module_title
+SELECT module_title,course_id
 
 FROM course_modules
 
@@ -90,20 +105,30 @@ WHERE module_id=?
 ");
 
 
+
 $moduleQuery->bind_param("i",$module_id);
 
+
 $moduleQuery->execute();
+
 
 
 $module=$moduleQuery->get_result()->fetch_assoc();
 
 
 
+if(!$module)
+{
+    die("Module Not Found");
+}
 
 
 
 
-// Get Assignments
+
+
+// GET ASSIGNMENTS
+
 
 $assignmentQuery=$conn->prepare("
 
@@ -118,12 +143,17 @@ ORDER BY assignment_id DESC
 ");
 
 
+
 $assignmentQuery->bind_param("i",$module_id);
+
+
 
 $assignmentQuery->execute();
 
 
+
 $assignments=$assignmentQuery->get_result();
+
 
 
 
@@ -141,19 +171,75 @@ $assignments=$assignmentQuery->get_result();
 <title>Manage Assignments</title>
 
 
-<link href="https://cdn.jsdelivr.net/npm/bootstrap@5.3.3/dist/css/bootstrap.min.css" rel="stylesheet">
+<link href="https://cdn.jsdelivr.net/npm/bootstrap@5.3.3/dist/css/bootstrap.min.css" 
+rel="stylesheet">
 
 
 <link rel="stylesheet"
-
 href="https://cdn.jsdelivr.net/npm/bootstrap-icons@1.11.3/font/bootstrap-icons.min.css">
+
+
+
+<style>
+
+
+body{
+
+background:#f4f7fc;
+
+}
+
+
+
+.card{
+
+border:none;
+
+border-radius:18px;
+
+box-shadow:0 5px 15px rgba(0,0,0,.1);
+
+}
+
+
+
+.header{
+
+background:linear-gradient(135deg,#198754,#20c997);
+
+color:white;
+
+padding:25px;
+
+border-radius:18px 18px 0 0;
+
+}
+
+
+
+.btn{
+
+border-radius:10px;
+
+}
+
+
+.table{
+
+vertical-align:middle;
+
+}
+
+
+</style>
 
 
 </head>
 
 
 
-<body class="bg-light">
+
+<body>
 
 
 
@@ -161,20 +247,21 @@ href="https://cdn.jsdelivr.net/npm/bootstrap-icons@1.11.3/font/bootstrap-icons.m
 
 
 
-<div class="card shadow">
+<div class="card">
 
 
 
-<div class="card-header bg-success text-white">
+<div class="header">
 
 
 <h2>
 
-<i class="bi bi-file-earmark-check"></i>
+<i class="bi bi-file-earmark-check-fill"></i>
 
 Manage Assignments
 
 </h2>
+
 
 
 <p>
@@ -183,14 +270,17 @@ Module :
 
 <b>
 
-<?php echo htmlspecialchars($module['module_title']); ?>
+<?= htmlspecialchars($module['module_title']); ?>
 
 </b>
 
 </p>
 
 
+
 </div>
+
+
 
 
 
@@ -202,9 +292,9 @@ Module :
 
 
 
-<a href="add_assignment.php?module_id=<?php echo $module_id; ?>"
+<a href="add_assignment.php?module_id=<?= $module_id; ?>"
 
-class="btn btn-primary mb-3">
+class="btn btn-success mb-4">
 
 
 <i class="bi bi-plus-circle"></i>
@@ -220,6 +310,9 @@ Add Assignment
 
 
 
+<div class="table-responsive">
+
+
 <table class="table table-bordered table-striped">
 
 
@@ -228,17 +321,31 @@ Add Assignment
 
 <tr>
 
+
 <th>
 Title
 </th>
+
+
+<th>
+Description
+</th>
+
 
 <th>
 Due Date
 </th>
 
+
 <th>
 Marks
 </th>
+
+
+<th>
+File Types
+</th>
+
 
 <th>
 Action
@@ -273,30 +380,16 @@ while($row=$assignments->fetch_assoc())
 ?>
 
 
+
 <tr>
 
 
 <td>
 
-<?php echo htmlspecialchars($row['assignment_title']); ?>
+<?= htmlspecialchars($row['assignment_title']); ?>
 
 </td>
 
-
-
-<td>
-
-<?php echo $row['due_date']; ?>
-
-</td>
-
-
-
-<td>
-
-<?php echo $row['max_marks']; ?>
-
-</td>
 
 
 
@@ -304,13 +397,69 @@ while($row=$assignments->fetch_assoc())
 <td>
 
 
-<a href="edit_assignment.php?id=<?php echo $row['assignment_id']; ?>"
+<?= htmlspecialchars(substr($row['assignment_description'],0,50)); ?>
+
+
+...
+
+
+</td>
+
+
+
+
+
+
+<td>
+
+
+<span class="badge bg-danger">
+
+<?= $row['due_date']; ?>
+
+</span>
+
+
+</td>
+
+
+
+
+
+<td>
+
+<?= $row['max_marks']; ?>
+
+</td>
+
+
+
+
+
+
+<td>
+
+
+<?= htmlspecialchars($row['allowed_file_types']); ?>
+
+
+</td>
+
+
+
+
+
+
+
+<td>
+
+
+<a href="edit_assignment.php?id=<?= $row['assignment_id']; ?>"
 
 class="btn btn-warning btn-sm">
 
-<i class="bi bi-pencil"></i>
 
-Edit
+<i class="bi bi-pencil"></i>
 
 </a>
 
@@ -318,38 +467,37 @@ Edit
 
 
 
-<a href="delete_assignment.php?id=<?php echo $row['assignment_id']; ?>"
 
-class="btn btn-danger btn-sm"
+<a href="delete_assignment.php?id=<?= $row['assignment_id']; ?>"
 
-onclick="return confirm('Delete Assignment?')">
+onclick="return confirm('Delete this assignment?');"
+
+class="btn btn-danger btn-sm">
 
 
 <i class="bi bi-trash"></i>
 
-Delete
-
 </a>
 
 
 
 
-<a href="view_submissions.php?id=<?php echo $row['assignment_id']; ?>"
+
+
+
+<a href="view_submissions.php?id=<?= $row['assignment_id']; ?>"
 
 class="btn btn-info btn-sm">
 
 
 <i class="bi bi-people"></i>
 
-Submissions
-
-
 </a>
 
 
 
-</td>
 
+</td>
 
 
 </tr>
@@ -359,6 +507,7 @@ Submissions
 <?php
 
 }
+
 
 }
 
@@ -369,14 +518,17 @@ else
 
 ?>
 
-
 <tr>
 
-<td colspan="4" class="text-center text-danger">
+
+<td colspan="6" class="text-center text-danger">
+
 
 No Assignments Added
 
+
 </td>
+
 
 </tr>
 
@@ -385,57 +537,39 @@ No Assignments Added
 
 }
 
+
 ?>
+
 
 
 
 </tbody>
 
 
+
 </table>
 
 
+</div>
 
 
 
 
 
-<?php
-
-$courseQuery=$conn->prepare("
-
-SELECT course_id
-
-FROM course_modules
-
-WHERE module_id=?
-
-");
 
 
-$courseQuery->bind_param("i",$module_id);
-
-$courseQuery->execute();
-
-
-$courseData=$courseQuery->get_result()->fetch_assoc();
-
-
-$course_id=$courseData['course_id'];
-
-?>
-
-
-
-<a href="instructor_course_details.php?id=<?php echo $course_id; ?>"
+<a href="instructor_course_details.php?id=<?= $module['course_id']; ?>"
 
 class="btn btn-secondary">
+
 
 <i class="bi bi-arrow-left"></i>
 
 Back To Course
 
+
 </a>
+
 
 
 
@@ -451,6 +585,5 @@ Back To Course
 
 
 </body>
-
 
 </html>

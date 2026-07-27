@@ -6,6 +6,7 @@ if(session_status()==PHP_SESSION_NONE)
 }
 
 
+
 if(!isset($_SESSION['user_id']))
 {
     header("Location:index.php");
@@ -14,13 +15,19 @@ if(!isset($_SESSION['user_id']))
 
 
 
+
 $conn=new mysqli("localhost","root","","login");
 
 
 if($conn->connect_error)
 {
-    die("Database Connection Failed");
+    die("Database Connection Failed : ".$conn->connect_error);
 }
+
+
+
+
+$instructor_id=$_SESSION['user_id'];
 
 
 
@@ -35,12 +42,13 @@ if(!isset($_GET['module_id']))
 
 $module_id=(int)$_GET['module_id'];
 
-$instructor_id=$_SESSION['user_id'];
 
 
 
 
-// Check Instructor Access
+
+// CHECK INSTRUCTOR ACCESS
+
 
 $check=$conn->prepare("
 
@@ -59,16 +67,19 @@ AND ci.instructor_id=?
 ");
 
 
+
 $check->bind_param("ii",$module_id,$instructor_id);
+
 
 $check->execute();
 
 
-$result=$check->get_result();
+
+$access=$check->get_result();
 
 
 
-if($result->num_rows==0)
+if($access->num_rows==0)
 {
     die("Access Denied");
 }
@@ -79,7 +90,8 @@ if($result->num_rows==0)
 
 
 
-// Get Module Name
+// GET MODULE DETAILS
+
 
 $moduleQuery=$conn->prepare("
 
@@ -92,9 +104,12 @@ WHERE module_id=?
 ");
 
 
+
 $moduleQuery->bind_param("i",$module_id);
 
+
 $moduleQuery->execute();
+
 
 
 $module=$moduleQuery->get_result()->fetch_assoc();
@@ -103,26 +118,56 @@ $module=$moduleQuery->get_result()->fetch_assoc();
 
 
 
+if(!$module)
+{
+    die("Module Not Found");
+}
 
 
-// Insert Assignment
+
+
+
+
+
+// INSERT ASSIGNMENT
 
 
 if(isset($_POST['submit']))
 {
 
 
-$title=$_POST['assignment_title'];
+$title=trim($_POST['assignment_title']);
 
-$description=$_POST['assignment_description'];
+$description=trim($_POST['assignment_description']);
 
 $due_date=$_POST['due_date'];
 
-$marks=$_POST['max_marks'];
+$marks=(int)$_POST['max_marks'];
 
-$file_types=$_POST['allowed_file_types'];
+$file_types=trim($_POST['allowed_file_types']);
 
-$size=$_POST['max_file_size'];
+$size=(int)$_POST['max_file_size'];
+
+
+
+
+
+// VALIDATION
+
+
+if($marks<=0)
+{
+    die("Maximum marks must be greater than zero");
+}
+
+
+
+if(strtotime($due_date)<strtotime(date("Y-m-d")))
+{
+    die("Due date cannot be in the past");
+}
+
+
 
 
 
@@ -133,19 +178,12 @@ $insert=$conn->prepare("
 INSERT INTO assignments
 
 (
-
 module_id,
-
 assignment_title,
-
 assignment_description,
-
 due_date,
-
 max_marks,
-
 allowed_file_types,
-
 max_file_size
 
 )
@@ -156,26 +194,30 @@ VALUES(?,?,?,?,?,?,?)
 
 
 
+if(!$insert)
+{
+    die("SQL Error : ".$conn->error);
+}
+
+
+
+
 
 $insert->bind_param(
 
 "isssisi",
 
 $module_id,
-
 $title,
-
 $description,
-
 $due_date,
-
 $marks,
-
 $file_types,
-
 $size
 
 );
+
+
 
 
 
@@ -191,19 +233,19 @@ exit();
 }
 
 else
+
 {
 
-echo "Error : ".$conn->error;
+echo "Error : ".$insert->error;
 
 }
+
 
 
 }
 
 
 ?>
-
-
 
 
 
@@ -217,14 +259,69 @@ echo "Error : ".$conn->error;
 <title>Add Assignment</title>
 
 
-<link href="https://cdn.jsdelivr.net/npm/bootstrap@5.3.3/dist/css/bootstrap.min.css" rel="stylesheet">
+<link href="https://cdn.jsdelivr.net/npm/bootstrap@5.3.3/dist/css/bootstrap.min.css" 
+rel="stylesheet">
+
+
+<link rel="stylesheet"
+href="https://cdn.jsdelivr.net/npm/bootstrap-icons@1.11.3/font/bootstrap-icons.min.css">
+
+
+
+<style>
+
+
+body{
+
+background:#f4f7fc;
+
+}
+
+
+
+.card{
+
+border:none;
+
+border-radius:18px;
+
+box-shadow:0 5px 15px rgba(0,0,0,.1);
+
+}
+
+
+
+.header{
+
+background:linear-gradient(135deg,#198754,#20c997);
+
+color:white;
+
+padding:25px;
+
+border-radius:18px 18px 0 0;
+
+}
+
+
+
+.btn{
+
+border-radius:10px;
+
+}
+
+
+</style>
+
 
 
 </head>
 
 
 
-<body class="bg-light">
+<body>
+
 
 
 
@@ -232,18 +329,21 @@ echo "Error : ".$conn->error;
 
 
 
-<div class="card shadow">
+<div class="card">
 
 
 
-<div class="card-header bg-success text-white">
+<div class="header">
 
 
 <h2>
 
+<i class="bi bi-file-earmark-plus"></i>
+
 Add Assignment
 
 </h2>
+
 
 
 <p>
@@ -252,7 +352,7 @@ Module :
 
 <b>
 
-<?php echo htmlspecialchars($module['module_title']); ?>
+<?= htmlspecialchars($module['module_title']); ?>
 
 </b>
 
@@ -264,7 +364,12 @@ Module :
 
 
 
+
+
+
 <div class="card-body">
+
+
 
 
 
@@ -274,9 +379,11 @@ Module :
 
 
 
+
 <div class="mb-3">
 
-<label class="form-label">
+
+<label class="fw-bold">
 
 Assignment Title
 
@@ -291,7 +398,10 @@ class="form-control"
 
 required>
 
+
 </div>
+
+
 
 
 
@@ -299,7 +409,8 @@ required>
 
 <div class="mb-3">
 
-<label>
+
+<label class="fw-bold">
 
 Description
 
@@ -319,9 +430,12 @@ rows="4"></textarea>
 
 
 
+
+
 <div class="mb-3">
 
-<label>
+
+<label class="fw-bold">
 
 Due Date
 
@@ -343,9 +457,12 @@ required>
 
 
 
+
+
 <div class="mb-3">
 
-<label>
+
+<label class="fw-bold">
 
 Maximum Marks
 
@@ -358,6 +475,8 @@ name="max_marks"
 
 class="form-control"
 
+min="1"
+
 required>
 
 
@@ -367,9 +486,12 @@ required>
 
 
 
+
+
 <div class="mb-3">
 
-<label>
+
+<label class="fw-bold">
 
 Allowed File Types
 
@@ -382,7 +504,14 @@ name="allowed_file_types"
 
 class="form-control"
 
-placeholder="pdf,docx,jpg">
+placeholder="pdf,docx,jpg,png">
+
+
+<small class="text-muted">
+
+Example: pdf, docx, jpg
+
+</small>
 
 
 </div>
@@ -391,9 +520,12 @@ placeholder="pdf,docx,jpg">
 
 
 
+
+
 <div class="mb-3">
 
-<label>
+
+<label class="fw-bold">
 
 Maximum File Size (MB)
 
@@ -406,10 +538,14 @@ name="max_file_size"
 
 class="form-control"
 
-value="5">
+value="5"
+
+min="1">
 
 
 </div>
+
+
 
 
 
@@ -420,20 +556,30 @@ value="5">
 
 class="btn btn-success">
 
+
+<i class="bi bi-save"></i>
+
 Save Assignment
+
 
 </button>
 
 
 
 
-<a href="instructor_assignments.php?module_id=<?php echo $module_id; ?>"
+<a href="instructor_assignments.php?module_id=<?= $module_id; ?>"
 
 class="btn btn-secondary">
 
+
+<i class="bi bi-arrow-left"></i>
+
 Back
 
+
 </a>
+
+
 
 
 
@@ -443,17 +589,18 @@ Back
 
 
 
-</div>
-
 
 </div>
 
 
 </div>
+
+
+</div>
+
 
 
 
 </body>
-
 
 </html>

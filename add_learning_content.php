@@ -13,6 +13,7 @@ if(!isset($_SESSION['user_id']))
 }
 
 
+
 $conn=new mysqli("localhost","root","","login");
 
 
@@ -38,7 +39,6 @@ $instructor_id=$_SESSION['user_id'];
 
 
 
-
 // CHECK INSTRUCTOR ACCESS
 
 $check=$conn->prepare("
@@ -58,6 +58,13 @@ AND ci.instructor_id=?
 ");
 
 
+if(!$check)
+{
+    die("SQL Error : ".$conn->error);
+}
+
+
+
 $check->bind_param("ii",$module_id,$instructor_id);
 
 $check->execute();
@@ -71,8 +78,6 @@ if($access->num_rows==0)
 {
     die("Access Denied");
 }
-
-
 
 
 
@@ -111,8 +116,7 @@ if(!$module)
 
 
 
-
-// ADD CONTENT
+// SAVE CONTENT
 
 
 if(isset($_POST['submit']))
@@ -130,9 +134,10 @@ $display_order=$_POST['display_order'];
 
 
 $file_path="";
-$video_url="";
-$external_link="";
 
+$video_url="";
+
+$external_link="";
 
 
 
@@ -140,19 +145,22 @@ $external_link="";
 
 // FILE UPLOAD
 
+
 if(
-($content_type=="PDF" || 
-$content_type=="Image" || 
+($content_type=="PDF" ||
+$content_type=="Image" ||
 $content_type=="Document")
 &&
 isset($_FILES['file'])
 &&
 $_FILES['file']['name']!=""
 )
+
 {
 
 
 $upload_dir="uploads/learning_content/";
+
 
 
 if(!is_dir($upload_dir))
@@ -162,7 +170,35 @@ if(!is_dir($upload_dir))
 
 
 
+
+$file_ext=strtolower(
+pathinfo($_FILES['file']['name'],PATHINFO_EXTENSION)
+);
+
+
+
+$allowed=[
+"pdf",
+"jpg",
+"jpeg",
+"png",
+"doc",
+"docx"
+];
+
+
+
+if(!in_array($file_ext,$allowed))
+{
+    die("Invalid file type");
+}
+
+
+
+
+
 $file_name=time()."_".basename($_FILES['file']['name']);
+
 
 
 $target=$upload_dir.$file_name;
@@ -177,6 +213,7 @@ $file_path=$target;
 }
 
 
+
 }
 
 
@@ -184,7 +221,8 @@ $file_path=$target;
 
 
 
-// VIDEO
+
+// VIDEO URL
 
 if($content_type=="Video URL")
 {
@@ -192,6 +230,8 @@ if($content_type=="Video URL")
 $video_url=$_POST['video_url'];
 
 }
+
+
 
 
 
@@ -213,7 +253,7 @@ $external_link=$_POST['external_link'];
 
 
 
-// INSERT
+// INSERT DATABASE
 
 
 $insert=$conn->prepare("
@@ -234,6 +274,13 @@ display_order
 VALUES(?,?,?,?,?,?,?,?)
 
 ");
+
+
+
+if(!$insert)
+{
+    die("SQL Error : ".$conn->error);
+}
 
 
 
@@ -259,7 +306,7 @@ $display_order
 if($insert->execute())
 {
 
-header("Location:instructor_learning_content.php?module_id=".$module_id);
+header("Location:learning_content.php?module_id=".$module_id);
 
 exit();
 
@@ -268,9 +315,10 @@ exit();
 else
 {
 
-echo "Error : ".$conn->error;
+echo "Error : ".$insert->error;
 
 }
+
 
 
 }
@@ -293,6 +341,7 @@ Add Learning Content
 </title>
 
 
+
 <link href="https://cdn.jsdelivr.net/npm/bootstrap@5.3.3/dist/css/bootstrap.min.css" rel="stylesheet">
 
 
@@ -310,6 +359,7 @@ background:#f4f7fc;
 }
 
 
+
 .card{
 
 border:none;
@@ -319,6 +369,7 @@ border-radius:18px;
 box-shadow:0 5px 15px rgba(0,0,0,.1);
 
 }
+
 
 
 .header{
@@ -332,6 +383,7 @@ padding:30px;
 border-radius:18px 18px 0 0;
 
 }
+
 
 
 .btn{
@@ -349,6 +401,7 @@ border-radius:10px;
 
 
 
+
 <body>
 
 
@@ -357,6 +410,7 @@ border-radius:10px;
 
 
 <div class="card">
+
 
 
 <div class="header">
@@ -377,7 +431,7 @@ Module :
 
 <b>
 
-<?php echo htmlspecialchars($module['module_title']); ?>
+<?= htmlspecialchars($module['module_title']); ?>
 
 </b>
 
@@ -391,8 +445,6 @@ Module :
 
 
 <div class="card-body">
-
-
 
 
 
@@ -434,9 +486,8 @@ Description
 <textarea name="description"
 class="form-control"></textarea>
 
+
 </div>
-
-
 
 
 
@@ -452,57 +503,28 @@ Content Type
 </label>
 
 
-<select 
-
-name="content_type"
-
+<select name="content_type"
 id="content_type"
-
 class="form-select"
-
 onchange="showFields()">
 
 
-<option value="PDF">
 
-PDF
+<option value="PDF">PDF</option>
 
-</option>
+<option value="Video URL">Video URL</option>
 
+<option value="Image">Image</option>
 
-<option value="Video URL">
+<option value="Document">Document</option>
 
-Video URL
-
-</option>
-
-
-<option value="Image">
-
-Image
-
-</option>
-
-
-<option value="Document">
-
-Document
-
-</option>
-
-
-<option value="External Link">
-
-External Link
-
-</option>
+<option value="External Link">External Link</option>
 
 
 </select>
 
 
 </div>
-
 
 
 
@@ -521,22 +543,11 @@ Upload File
 
 
 <input type="file"
-
 name="file"
-
 class="form-control">
 
 
-<small>
-
-PDF, Image, Document files
-
-</small>
-
-
 </div>
-
-
 
 
 
@@ -553,12 +564,8 @@ Video URL
 
 
 <input type="text"
-
 name="video_url"
-
-class="form-control"
-
-placeholder="https://youtube.com">
+class="form-control">
 
 
 </div>
@@ -580,16 +587,11 @@ External Link
 
 
 <input type="text"
-
 name="external_link"
-
-class="form-control"
-
-placeholder="https://example.com">
+class="form-control">
 
 
 </div>
-
 
 
 
@@ -607,12 +609,10 @@ Display Order
 
 
 <input type="number"
-
 name="display_order"
-
 value="1"
-
 class="form-control">
+
 
 </div>
 
@@ -621,9 +621,7 @@ class="form-control">
 
 
 
-
 <button name="submit"
-
 class="btn btn-success">
 
 
@@ -636,8 +634,7 @@ Save Content
 
 
 
-<a href="instructor_learning_content.php?module_id=<?php echo $module_id; ?>"
-
+<a href="learning_content.php?module_id=<?= $module_id; ?>"
 class="btn btn-secondary">
 
 
@@ -648,13 +645,11 @@ Back
 
 
 
-
 </form>
 
 
 
 </div>
-
 
 </div>
 
@@ -678,13 +673,11 @@ function showFields()
 let type=document.getElementById("content_type").value;
 
 
-
 document.getElementById("file_box").style.display="none";
 
 document.getElementById("video_box").style.display="none";
 
 document.getElementById("link_box").style.display="none";
-
 
 
 
@@ -711,7 +704,6 @@ else if(type=="External Link")
 document.getElementById("link_box").style.display="block";
 
 }
-
 
 
 }

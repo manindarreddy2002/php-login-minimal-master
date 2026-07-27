@@ -366,12 +366,24 @@ $total_certificates = $conn->query("SELECT COUNT(*) AS t FROM certificates")->fe
 
                 <div class="my-3 border-top"></div>
 
+                <div class="nav-label">Live Class Management</div>
+
+<a href="create_schedule.php" class="nav-link-custom">
+    <i class="bi bi-calendar-plus-fill"></i> Create Live Class
+</a>
+
+<a href="manage_schedules.php" class="nav-link-custom">
+    <i class="bi bi-camera-video-fill"></i> Manage Live Classes
+</a>
+
                 <a href="profile.php" class="nav-link-custom">
                     <i class="bi bi-person-circle"></i> Profile Settings
                 </a>
                 <a href="index.php?logout" class="nav-link-custom text-danger">
                     <i class="bi bi-box-arrow-right"></i> Logout
                 </a>
+
+                
             </nav>
         </aside>
 

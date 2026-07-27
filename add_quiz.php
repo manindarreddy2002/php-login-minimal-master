@@ -28,12 +28,11 @@ $user_id=$_SESSION['user_id'];
 
 
 
-// Check User Role
+
+// Check Role
 
 $role=$conn->prepare("
-SELECT role 
-FROM users 
-WHERE user_id=?
+SELECT role FROM users WHERE user_id=?
 ");
 
 
@@ -60,14 +59,14 @@ $instructor_id=$user_id;
 
 
 
-// Fetch assigned courses
-
+// Get Assigned Courses
 
 $courses=$conn->prepare("
 
-SELECT 
+SELECT DISTINCT
 
 c.course_id,
+
 c.course_title
 
 
@@ -84,69 +83,21 @@ WHERE ci.instructor_id=?
 
 ORDER BY c.course_title
 
+
 ");
 
 
 
-$courses->bind_param("i",$instructor_id);
+$courses->bind_param(
+"i",
+$instructor_id
+);
+
 
 $courses->execute();
 
 
 $courseResult=$courses->get_result();
-
-
-
-
-
-
-// Fetch assigned modules
-
-
-$modules=$conn->prepare("
-
-
-SELECT
-
-cm.module_id,
-cm.module_title,
-c.course_title
-
-
-FROM course_modules cm
-
-
-INNER JOIN courses c
-
-ON cm.course_id=c.course_id
-
-
-
-INNER JOIN course_instructors ci
-
-ON c.course_id=ci.course_id
-
-
-
-WHERE ci.instructor_id=?
-
-
-
-ORDER BY c.course_title,cm.module_order
-
-
-
-");
-
-
-
-$modules->bind_param("i",$instructor_id);
-
-
-$modules->execute();
-
-
-$moduleResult=$modules->get_result();
 
 
 
@@ -158,13 +109,16 @@ $moduleResult=$modules->get_result();
 
 <html>
 
+
 <head>
 
 
-<title>Add Quiz</title>
+<title>Create Quiz</title>
 
 
-<link href="https://cdn.jsdelivr.net/npm/bootstrap@5.3.3/dist/css/bootstrap.min.css" rel="stylesheet">
+<link href="https://cdn.jsdelivr.net/npm/bootstrap@5.3.3/dist/css/bootstrap.min.css"
+rel="stylesheet">
+
 
 
 <link rel="stylesheet"
@@ -173,7 +127,6 @@ href="https://cdn.jsdelivr.net/npm/bootstrap-icons@1.11.3/font/bootstrap-icons.m
 
 
 <style>
-
 
 body{
 
@@ -193,19 +146,22 @@ box-shadow:0 5px 15px rgba(0,0,0,.1);
 }
 
 
-.card-header{
+.header{
 
 background:linear-gradient(135deg,#198754,#20c997);
+
+color:white;
+
+padding:25px;
 
 border-radius:18px 18px 0 0;
 
 }
 
 
-
 .btn{
 
-border-radius:12px;
+border-radius:10px;
 
 }
 
@@ -224,12 +180,10 @@ border-radius:12px;
 <div class="container mt-5">
 
 
-
 <div class="card">
 
 
-
-<div class="card-header text-white">
+<div class="header">
 
 
 <h2>
@@ -241,9 +195,9 @@ Create Quiz
 </h2>
 
 
-<p class="mb-0">
+<p>
 
-Add quiz for your assigned courses
+Add quiz for assigned courses
 
 </p>
 
@@ -254,7 +208,7 @@ Add quiz for your assigned courses
 
 
 
-<div class="card-body p-4">
+<div class="card-body">
 
 
 
@@ -274,9 +228,15 @@ Course
 </label>
 
 
-<select name="course_id"
+<select
 
-class="form-control"
+name="course_id"
+
+id="course_id"
+
+class="form-select"
+
+onchange="loadModules()"
 
 required>
 
@@ -290,27 +250,37 @@ Select Course
 
 
 
-<?php while($row=$courseResult->fetch_assoc()) { ?>
+<?php
+
+while($row=$courseResult->fetch_assoc())
+
+{
+
+?>
 
 
-<option value="<?php echo $row['course_id']; ?>">
+<option value="<?= $row['course_id']; ?>">
 
 
-<?php echo htmlspecialchars($row['course_title']); ?>
+<?= htmlspecialchars($row['course_title']); ?>
 
 
 </option>
 
 
+<?php
 
-<?php } ?>
+}
+
+?>
 
 
 </select>
 
 
-
 </div>
+
+
 
 
 
@@ -327,42 +297,27 @@ Module
 </label>
 
 
-<select name="module_id"
 
-class="form-control"
+<select
+
+name="module_id"
+
+id="module_id"
+
+class="form-select"
 
 required>
 
 
-<option value="">
+<option>
 
 Select Module
 
 </option>
 
 
-
-<?php while($row=$moduleResult->fetch_assoc()) { ?>
-
-
-<option value="<?php echo $row['module_id']; ?>">
-
-
-<?php echo htmlspecialchars($row['course_title']); ?>
-
--
-
-<?php echo htmlspecialchars($row['module_title']); ?>
-
-
-</option>
-
-
-
-<?php } ?>
-
-
 </select>
+
 
 
 </div>
@@ -399,7 +354,6 @@ required>
 
 
 
-
 <div class="mb-3">
 
 
@@ -416,9 +370,7 @@ name="quiz_description"
 
 class="form-control"
 
-rows="4">
-
-</textarea>
+rows="4"></textarea>
 
 
 </div>
@@ -432,11 +384,10 @@ rows="4">
 <div class="row">
 
 
-
 <div class="col-md-6">
 
 
-<label class="fw-bold">
+<label>
 
 Pass Marks
 
@@ -451,8 +402,6 @@ class="form-control"
 
 value="50"
 
-min="1"
-
 required>
 
 
@@ -462,11 +411,10 @@ required>
 
 
 
-
 <div class="col-md-6">
 
 
-<label class="fw-bold">
+<label>
 
 Passing Percentage
 
@@ -481,8 +429,6 @@ class="form-control"
 
 value="50"
 
-min="1"
-
 max="100"
 
 required>
@@ -491,8 +437,8 @@ required>
 </div>
 
 
-
 </div>
+
 
 
 
@@ -502,9 +448,7 @@ required>
 
 
 
-<button type="submit"
-
-class="btn btn-success">
+<button class="btn btn-success">
 
 
 <i class="bi bi-save"></i>
@@ -516,17 +460,12 @@ Save Quiz
 
 
 
-
-
 <a href="instructor_quizzes.php"
 
 class="btn btn-secondary">
 
 
-<i class="bi bi-arrow-left"></i>
-
 Back
-
 
 </a>
 
@@ -536,7 +475,6 @@ Back
 
 
 
-
 </div>
 
 
@@ -544,10 +482,47 @@ Back
 
 
 </div>
+
+
+
+
+
+
+
+<script>
+
+
+function loadModules()
+
+{
+
+
+let course=document.getElementById("course_id").value;
+
+
+
+fetch("get_modules.php?course_id="+course)
+
+.then(response=>response.text())
+
+.then(data=>{
+
+
+document.getElementById("module_id").innerHTML=data;
+
+
+});
+
+
+}
+
+
+
+</script>
+
 
 
 
 </body>
-
 
 </html>
